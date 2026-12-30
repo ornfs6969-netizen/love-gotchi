@@ -9,7 +9,7 @@ Godot 4 project scaffold for **Love Gotchi**, an open-world 16-bit cozy-noir san
 - `scripts/`
   - `main.gd` — Wires exploration, door knocking, Detective Vance dialogue, basement reopen toggle, and notebook updates.
   - `prototype_world_data.gd` — **Provisional** room layouts, test evidence, and test thoughts (kept separate so canon `res://data/` stays untouched).
-  - `prototype_stage.gd` — Procedural 16-bit cozy-noir pixel-art renderer (sidewalk/Apt. 8 facade with rain, 1F–4F hallways, MC's apartment, rooftop, cleaned basement boiler room) and player movement.
+  - `prototype_stage.gd` — Procedural 2.5D isometric diorama cutaway renderer (floating slab, cutaway walls, depth-sorted props/NPCs, warm-vs-noir lighting, rain) and 8-directional floor movement.
   - `prototype_hud.gd` — Location strip, dialogue box with choices, toast notifications, and `Tab`/`J` Notebook (`Residents`, `Evidence`, `Thoughts`).
 - `scripts/autoload/`
   - `data_registry.gd` — Loads separate JSON data domains from `res://data/`.
@@ -49,7 +49,7 @@ Only facts established in Parts 1 & 2 of the master design prompt are populated 
 2. Click **Import** and select `love_gotchi/project.godot`.
 3. Press **F5** to launch straight into Apt. 8 (Front Entrance).
 4. **Controls:**
-   - `A` / `D` or `Left` / `Right` — Walk
+   - `W` / `A` / `S` / `D` or `Arrow Keys` — Walk in 2.5D isometric space
    - `E` / `Enter` / `Space` — Interact, enter doors, climb stairs, knock, advance dialogue
    - `Tab` or `J` — Open/close MC's Notebook (**Residents**, **Evidence**, **Thoughts**)
    - `Esc` — Close Notebook or advance dialogue

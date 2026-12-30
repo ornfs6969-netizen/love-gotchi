@@ -192,7 +192,7 @@ func _build_top_bar() -> void:
 	row.add_child(_location_label)
 
 	_hint_label = Label.new()
-	_hint_label.text = "A/D Move  ·  E Interact  ·  Tab Notebook"
+	_hint_label.text = "WASD Move  ·  E Interact  ·  Tab Notebook"
 	_hint_label.add_theme_font_size_override("font_size", 10)
 	_hint_label.add_theme_color_override("font_color", Color("#b8ab9e"))
 	row.add_child(_hint_label)

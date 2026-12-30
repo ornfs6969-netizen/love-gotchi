@@ -53,7 +53,8 @@ func _on_interact_requested(item: Dictionary) -> void:
 			return
 		var target_room: String = str(item.get("target_room", ""))
 		if target_room != "":
-			stage.enter_room(target_room, float(item.get("target_x", -1.0)))
+			var target_pos: Vector2 = item.get("target_pos", Vector2(-1.0, -1.0))
+			stage.enter_room(target_room, target_pos)
 		return
 
 	if item_type == "resident_door":
@@ -97,7 +98,7 @@ func _run_action(action: String) -> void:
 
 		"try_basement":
 			if bool(GameState.permanent_world_state.get("basement_accessible", false)):
-				stage.enter_room("basement_boiler", 106.0)
+				stage.enter_room("basement_boiler", Vector2(1.4, 2.8))
 			else:
 				hud.show_dialogue("Basement Stairs", [
 					"The basement door is locked and restricted by police tape.",

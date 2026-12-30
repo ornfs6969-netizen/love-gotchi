@@ -1,102 +1,126 @@
 extends Node2D
-## 16-bit cozy-noir procedural pixel-art stage renderer & player controller.
-## Uses integer-aligned rectangles and warm-vs-indigo lighting for Apt. 8.
+## 2.5D Isometric Diorama Cutaway Renderer & Player Controller.
+## Uses a 2:1 isometric projection on a dark void with cutaway back walls,
+## low front borders, thick floor slabs, warm-vs-noir lighting, and depth sorting.
 
 signal interact_requested(item: Dictionary)
 signal room_changed(room_id: String, room_title: String)
 
-const MOVE_SPEED: float = 112.0
-const INTERACT_RANGE: float = 42.0
-const MIN_X: float = 34.0
-const MAX_X: float = 606.0
+const ISO_HALF_W: float = 28.0
+const ISO_HALF_H: float = 14.0
+const MOVE_SPEED: float = 3.2
+const INTERACT_RANGE: float = 1.45
+const WALL_HEIGHT: float = 78.0
+const SLAB_HEIGHT: float = 14.0
 
 var current_room_id: String = "apt_8_exterior"
-var player_x: float = 180.0
-var floor_y: float = 286.0
-var facing: int = 1
+var player_pos: Vector2 = Vector2(4.2, 4.4)
+var facing: Vector2 = Vector2(0.0, 1.0)
 var walk_phase: float = 0.0
 var is_moving: bool = false
 var input_locked: bool = false
 var active_interactable: Dictionary = {}
 
+var _origin: Vector2 = Vector2(320.0, 128.0)
 var _time: float = 0.0
 var _rain_drops: Array[Vector2] = []
 var _fade_alpha: float = 0.0
 var _fade_target: float = 0.0
 var _pending_room: String = ""
-var _pending_x: float = 110.0
+var _pending_pos: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for i in range(56):
-		_rain_drops.append(Vector2(float((i * 73) % 640), float((i * 41) % 300)))
-	enter_room("apt_8_exterior", 180.0, true)
+	for i in range(44):
+		_rain_drops.append(Vector2(float((i * 73) % 640), float((i * 41) % 360)))
+	enter_room("apt_8_exterior", Vector2(4.2, 4.4), true)
 
 
-func enter_room(room_id: String, spawn_x: float = -1.0, instant: bool = false) -> void:
+func enter_room(room_id: String, spawn_pos: Vector2 = Vector2(-1.0, -1.0), instant: bool = false) -> void:
 	if not PrototypeWorldData.ROOMS.has(room_id):
 		return
 	if instant:
-		_apply_room(room_id, spawn_x)
+		_apply_room(room_id, spawn_pos)
 		_fade_alpha = 0.0
 		_fade_target = 0.0
 		return
 	_pending_room = room_id
-	_pending_x = spawn_x
+	_pending_pos = spawn_pos
 	_fade_target = 1.0
 
 
-func _apply_room(room_id: String, spawn_x: float) -> void:
+func _apply_room(room_id: String, spawn_pos: Vector2) -> void:
 	current_room_id = room_id
 	GameState.current_location_id = room_id
 	var room: Dictionary = PrototypeWorldData.ROOMS[room_id]
-	floor_y = float(room.get("floor_y", 286))
-	if spawn_x >= 0.0:
-		player_x = clampf(spawn_x, MIN_X, MAX_X)
-	else:
-		var sp: Vector2 = room.get("spawn", Vector2(120, floor_y))
-		player_x = clampf(sp.x, MIN_X, MAX_X)
+	var size_u: float = float(room.get("size_u", 7.0))
+	var size_v: float = float(room.get("size_v", 5.0))
+
+	# Center the isometric diamond nicely inside the 640x360 viewport
+	var center_offset_x: float = (size_u - size_v) * ISO_HALF_W * 0.5
+	var total_h: float = (size_u + size_v) * ISO_HALF_H
+	_origin = Vector2(
+		320.0 - center_offset_x,
+		198.0 - total_h * 0.5 + 16.0
+	)
+
+	var target: Vector2 = spawn_pos
+	if target.x < 0.0 or target.y < 0.0:
+		target = room.get("spawn", Vector2(1.5, 2.0))
+	player_pos = Vector2(
+		clampf(target.x, 0.55, size_u - 0.55),
+		clampf(target.y, 0.55, size_v - 0.55)
+	)
+
 	_refresh_active_interactable()
 	room_changed.emit(current_room_id, str(room.get("title", room_id)))
 	queue_redraw()
 
 
+func iso_to_screen(u: float, v: float, z: float = 0.0) -> Vector2:
+	return Vector2(
+		_origin.x + (u - v) * ISO_HALF_W,
+		_origin.y + (u + v) * ISO_HALF_H - z
+	)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 
-	# Smooth fade transition between rooms
 	if _fade_target > _fade_alpha:
 		_fade_alpha = minf(_fade_alpha + delta * 5.0, 1.0)
 		if _fade_alpha >= 1.0 and _pending_room != "":
-			_apply_room(_pending_room, _pending_x)
+			_apply_room(_pending_room, _pending_pos)
 			_pending_room = ""
 			_fade_target = 0.0
 	elif _fade_alpha > _fade_target:
 		_fade_alpha = maxf(_fade_alpha - delta * 4.5, 0.0)
 
-	# Rain animation for outdoor themes
 	var room: Dictionary = PrototypeWorldData.ROOMS[current_room_id]
 	var theme: String = str(room.get("theme", "hallway"))
 	if theme == "exterior" or theme == "rooftop":
 		for i in range(_rain_drops.size()):
 			var drop: Vector2 = _rain_drops[i]
-			drop.x -= delta * 28.0
-			drop.y += delta * 210.0
-			if drop.y > floor_y + 20.0 or drop.x < -10.0:
-				drop.x = float((int(drop.x) + 650 + i * 17) % 660)
-				drop.y = -float((i * 11) % 30)
+			drop.x -= delta * 36.0
+			drop.y += delta * 220.0
+			if drop.y > 370.0 or drop.x < -10.0:
+				drop.x = float((int(drop.x) + 650 + i * 19) % 660)
+				drop.y = -float((i * 13) % 32)
 			_rain_drops[i] = drop
 
-	# Movement & interaction
 	is_moving = false
 	if not input_locked and _fade_alpha < 0.4:
-		var dir: float = Input.get_axis("move_left", "move_right")
-		if absf(dir) > 0.05:
+		var sx: float = Input.get_axis("move_left", "move_right")
+		var sy: float = Input.get_axis("move_up", "move_down")
+		if absf(sx) > 0.05 or absf(sy) > 0.05:
 			is_moving = true
-			facing = 1 if dir > 0.0 else -1
-			player_x = clampf(player_x + dir * MOVE_SPEED * delta, MIN_X, MAX_X)
-			walk_phase += delta * 10.0
+			# Map screen axes (sx, sy) into isometric floor (du, dv)
+			var move_iso := Vector2(sx * 0.5 + sy, -sx * 0.5 + sy).normalized()
+			facing = move_iso
+			var step: Vector2 = move_iso * MOVE_SPEED * delta
+			_try_move(step, room)
+			walk_phase += delta * 11.0
 		else:
 			walk_phase = 0.0
 
@@ -108,17 +132,47 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _refresh_active_interactable() -> void:
-	var room: Dictionary = PrototypeWorldData.ROOMS[current_room_id]
-	var items: Array = room.get("interactables", [])
-	var best: Dictionary = {}
-	var best_dist: float = INTERACT_RANGE
-	for entry in items:
+func _try_move(step: Vector2, room: Dictionary) -> void:
+	var size_u: float = float(room.get("size_u", 7.0))
+	var size_v: float = float(room.get("size_v", 5.0))
+
+	var cand_u := Vector2(clampf(player_pos.x + step.x, 0.5, size_u - 0.5), player_pos.y)
+	if not _collides_with_props(cand_u, room):
+		player_pos.x = cand_u.x
+
+	var cand_v := Vector2(player_pos.x, clampf(player_pos.y + step.y, 0.5, size_v - 0.5))
+	if not _collides_with_props(cand_v, room):
+		player_pos.y = cand_v.y
+
+
+func _collides_with_props(pos: Vector2, room: Dictionary) -> bool:
+	for entry in room.get("interactables", []):
 		if not (entry is Dictionary):
 			continue
-		var ix: float = float(entry.get("x", 0.0))
-		var half_w: float = float(entry.get("w", 32.0)) * 0.5
-		var dist: float = maxf(0.0, absf(player_x - ix) - half_w * 0.45)
+		var id_str: String = str(entry.get("id", ""))
+		if id_str == "empty_parking_spot" or id_str == "boiler_floor" or id_str == "roof_ledge":
+			continue
+		var t: String = str(entry.get("type", ""))
+		if t == "door" or t == "resident_door" or t == "stairs":
+			continue
+		var p: Vector2 = entry.get("pos", Vector2.ZERO)
+		var fp: Vector2 = entry.get("footprint", Vector2(0.55, 0.55))
+		if absf(pos.x - p.x) < fp.x * 0.45 + 0.24 and absf(pos.y - p.y) < fp.y * 0.45 + 0.24:
+			return true
+	return false
+
+
+func _refresh_active_interactable() -> void:
+	var room: Dictionary = PrototypeWorldData.ROOMS[current_room_id]
+	var best: Dictionary = {}
+	var best_dist: float = INTERACT_RANGE
+	for entry in room.get("interactables", []):
+		if not (entry is Dictionary):
+			continue
+		if str(entry.get("type", "")) == "prop":
+			continue
+		var p: Vector2 = entry.get("pos", Vector2.ZERO)
+		var dist: float = player_pos.distance_to(p)
 		if dist < best_dist:
 			best_dist = dist
 			best = entry
@@ -128,277 +182,412 @@ func _refresh_active_interactable() -> void:
 func _draw() -> void:
 	var room: Dictionary = PrototypeWorldData.ROOMS[current_room_id]
 	var theme: String = str(room.get("theme", "hallway"))
+	var su: float = float(room.get("size_u", 7.0))
+	var sv: float = float(room.get("size_v", 5.0))
 
-	match theme:
-		"exterior":
-			_draw_exterior()
-		"hallway":
-			_draw_hallway(room)
-		"apartment":
-			_draw_mc_apartment()
-		"rooftop":
-			_draw_rooftop()
-		"basement":
-			_draw_basement()
+	# Clean dark diorama backdrop (like reference image)
+	draw_rect(Rect2(0, 0, 640, 360), Color("#191c22"))
+	# Subtle radial vignette glow behind diorama
+	var center_pt := iso_to_screen(su * 0.5, sv * 0.5, 16.0)
+	draw_circle(center_pt, 190.0, Color("#212631", 0.45))
 
-	_draw_interactables(room)
-	_draw_player()
+	# Drop shadow under the floating 2.5D diorama slab
+	var shadow_poly := PackedVector2Array([
+		iso_to_screen(0.0, 0.0, -SLAB_HEIGHT - 8.0),
+		iso_to_screen(su, 0.0, -SLAB_HEIGHT - 8.0),
+		iso_to_screen(su, sv, -SLAB_HEIGHT - 8.0),
+		iso_to_screen(0.0, sv, -SLAB_HEIGHT - 8.0),
+	])
+	draw_colored_polygon(shadow_poly, Color(0.03, 0.04, 0.06, 0.65))
+
+	_draw_floor_and_slab(su, sv, theme)
+	_draw_back_walls(su, sv, theme, room)
+	_draw_depth_sorted_entities(room, theme)
+	_draw_front_cutaway_borders(su, sv, theme, room)
+	_draw_lighting_and_weather(su, sv, theme)
 	_draw_prompt()
 
 	if _fade_alpha > 0.01:
 		draw_rect(Rect2(0, 0, 640, 360), Color(0.04, 0.04, 0.06, _fade_alpha))
 
 
-func _draw_exterior() -> void:
-	# Night indigo sky
-	draw_rect(Rect2(0, 0, 640, 290), Color("#131426"))
-	draw_rect(Rect2(0, 0, 640, 96), Color("#0f1020"))
-	# Distant Pinehollow buildings
-	draw_rect(Rect2(0, 128, 120, 160), Color("#1a1c30"))
-	draw_rect(Rect2(470, 112, 170, 176), Color("#181a2c"))
-	# Distant pine silhouettes
-	for px in [18, 42, 66, 515, 552, 588, 616]:
-		draw_rect(Rect2(px, 162, 14, 124), Color("#141928"))
-	# Faint town windows in distance
-	for wx in [24, 58, 502, 536, 574, 604]:
-		draw_rect(Rect2(wx, 146, 6, 8), Color("#6b593c", 0.55))
+func _draw_floor_and_slab(su: float, sv: float, theme: String) -> void:
+	var floor_col := Color("#543d2d")
+	var line_col := Color("#3d2b1f")
+	var slab_left := Color("#3a3742")
+	var slab_right := Color("#2a2730")
 
-	# Apt. 8 facade — directly meets the sidewalk (no garden/courtyard)
-	draw_rect(Rect2(132, 34, 326, 252), Color("#2c2531"))
-	draw_rect(Rect2(126, 28, 338, 10), Color("#3f3542"))
-	# Subtle brick horizontal bands
-	for by in range(44, 284, 12):
-		draw_line(Vector2(132, by), Vector2(458, by), Color("#231d27", 0.65), 1.0)
+	match theme:
+		"exterior":
+			floor_col = Color("#363544")
+			line_col = Color("#282734")
+			slab_left = Color("#2d2c38")
+			slab_right = Color("#201f29")
+		"hallway":
+			floor_col = Color("#4a3329")
+			line_col = Color("#36241d")
+		"apartment":
+			floor_col = Color("#5c4230")
+			line_col = Color("#453022")
+		"rooftop":
+			floor_col = Color("#323240")
+			line_col = Color("#262632")
+		"basement":
+			floor_col = Color("#353c45")
+			line_col = Color("#282e36")
+			slab_left = Color("#2d333b")
+			slab_right = Color("#22262d")
 
-	# Upper resident windows (warm amber glow vs quiet unlit rooms)
-	var win_cols: Array[int] = [174, 260, 348]
-	var win_rows: Array[int] = [66, 124, 182]
-	var lit_mask: Array[bool] = [true, false, true, false, true, true, true, false, false]
-	var idx: int = 0
-	for wy in win_rows:
-		for wx in win_cols:
-			draw_rect(Rect2(wx - 2, wy - 2, 36, 36), Color("#1e1822"))
-			if lit_mask[idx]:
-				draw_rect(Rect2(wx, wy, 32, 32), Color("#b98448", 0.85))
-				draw_rect(Rect2(wx + 2, wy + 2, 28, 28), Color("#d9a962", 0.72))
-			else:
-				draw_rect(Rect2(wx, wy, 32, 32), Color("#191d30"))
-			draw_rect(Rect2(wx + 15, wy, 2, 32), Color("#2c2531"))
-			draw_rect(Rect2(wx, wy + 15, 32, 2), Color("#2c2531"))
-			idx += 1
+	# Thick diorama base slab (front-left & front-right faces)
+	var p_bl := iso_to_screen(0.0, sv, 0.0)
+	var p_br := iso_to_screen(su, sv, 0.0)
+	var p_tr := iso_to_screen(su, 0.0, 0.0)
+	var p_tl := iso_to_screen(0.0, 0.0, 0.0)
 
-	# Simple street-level entrance directly onto sidewalk
-	draw_rect(Rect2(246, 224, 48, 62), Color("#1a151d"))
-	draw_rect(Rect2(252, 230, 36, 56), Color("#594034"))
-	draw_rect(Rect2(258, 238, 24, 18), Color("#d8a45c", 0.72))
-	draw_rect(Rect2(280, 260, 4, 4), Color("#c9b078"))
-	# Small awning & sign "APT. 8"
-	draw_rect(Rect2(236, 212, 68, 8), Color("#463846"))
-	var font: Font = ThemeDB.fallback_font
-	draw_string(font, Vector2(252, 206), "APT. 8", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e8c88a"))
+	draw_colored_polygon(PackedVector2Array([
+		p_bl, p_br,
+		p_br + Vector2(0, SLAB_HEIGHT),
+		p_bl + Vector2(0, SLAB_HEIGHT),
+	]), slab_left)
+	draw_colored_polygon(PackedVector2Array([
+		p_br, p_tr,
+		p_tr + Vector2(0, SLAB_HEIGHT),
+		p_br + Vector2(0, SLAB_HEIGHT),
+	]), slab_right)
 
-	# Entry lamp warm light pool
-	draw_rect(Rect2(264, 219, 12, 4), Color("#ffd685"))
-	draw_rect(Rect2(218, 224, 104, 62), Color("#f2ba66", 0.08))
+	# Stone/brick joints on base slab
+	for i in range(1, int(su)):
+		var a := iso_to_screen(float(i), sv, 0.0)
+		draw_line(a, a + Vector2(0, SLAB_HEIGHT), Color(0.08, 0.08, 0.11, 0.45), 1.0)
+	for j in range(1, int(sv)):
+		var b := iso_to_screen(su, float(j), 0.0)
+		draw_line(b, b + Vector2(0, SLAB_HEIGHT), Color(0.08, 0.08, 0.11, 0.45), 1.0)
 
-	# Sidewalk & wet street
-	draw_rect(Rect2(0, 286, 640, 26), Color("#302f3d"))
-	draw_line(Vector2(0, 286), Vector2(640, 286), Color("#4f4c60"), 2.0)
-	for sx in range(0, 640, 48):
-		draw_line(Vector2(sx, 286), Vector2(sx - 10, 312), Color("#22212e"), 1.0)
-	draw_rect(Rect2(0, 312, 640, 48), Color("#1d1e2b"))
-	# Wet sprinkler sheen reflecting amber entrance
-	draw_rect(Rect2(228, 290, 84, 18), Color("#d9a962", 0.14))
-	draw_rect(Rect2(246, 318, 52, 10), Color("#d9a962", 0.09))
+	# Main isometric floor diamond
+	draw_colored_polygon(PackedVector2Array([p_tl, p_tr, p_br, p_bl]), floor_col)
 
-	# Communal garbage bins row
-	for bx in [62, 82, 102]:
-		draw_rect(Rect2(bx, 256, 16, 30), Color("#2b3634"))
-		draw_rect(Rect2(bx - 1, 252, 18, 5), Color("#3f4f4b"))
-		draw_rect(Rect2(bx + 2, 262, 12, 2), Color("#1e2624"))
+	# Floor planks / tile grid
+	for u_idx in range(1, int(su) + 1):
+		var u := float(u_idx)
+		if u < su:
+			draw_line(iso_to_screen(u, 0.0), iso_to_screen(u, sv), line_col, 1.0)
+	for v_idx in range(1, int(sv) + 1):
+		var v := float(v_idx)
+		if v < sv:
+			draw_line(iso_to_screen(0.0, v), iso_to_screen(su, v), line_col, 1.0)
 
-	# Empty parking spot (caretaker's car was towed)
-	draw_line(Vector2(476, 308), Vector2(568, 308), Color("#7d788c", 0.55), 2.0)
-	draw_rect(Rect2(490, 316, 60, 14), Color("#151621", 0.7))
-	draw_line(Vector2(486, 322), Vector2(552, 322), Color("#636073", 0.45), 1.0)
-
-	# Rain streaks
-	for drop in _rain_drops:
-		draw_line(drop, drop + Vector2(-3, 12), Color("#8ea6c9", 0.28), 1.0)
-
-
-func _draw_hallway(room: Dictionary) -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("#1e1923"))
-	# Ceiling & warm plaster wall
-	draw_rect(Rect2(0, 0, 640, 58), Color("#16121b"))
-	draw_rect(Rect2(0, 58, 640, 178), Color("#3b2f35"))
-	# Wainscoting lower wall
-	draw_rect(Rect2(0, 236, 640, 50), Color("#2a2026"))
-	draw_line(Vector2(0, 236), Vector2(640, 236), Color("#594443"), 2.0)
-	# Floorboards / runner carpet
-	draw_rect(Rect2(0, 286, 640, 74), Color("#241b20"))
-	draw_rect(Rect2(0, 294, 640, 22), Color("#4a2d34", 0.65))
-	draw_line(Vector2(0, 286), Vector2(640, 286), Color("#5c4445"), 2.0)
-
-	# Flickering warm ceiling sconces
-	var flicker: float = 0.92 + 0.08 * sin(_time * 7.5)
-	for lx in [176, 320, 464]:
-		draw_rect(Rect2(lx - 10, 58, 20, 6), Color("#ffd68c", flicker))
-		draw_rect(Rect2(lx - 58, 64, 116, 222), Color("#f2bc6b", 0.075 * flicker))
-
-	# Small floor title plaque
-	var font: Font = ThemeDB.fallback_font
-	draw_string(font, Vector2(24, 42), str(room.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#cdbba8"))
+	# Special floor details per theme
+	if theme == "hallway":
+		# Cozy hallway runner rug
+		draw_colored_polygon(PackedVector2Array([
+			iso_to_screen(0.8, sv * 0.34, 0.5),
+			iso_to_screen(su - 0.8, sv * 0.34, 0.5),
+			iso_to_screen(su - 0.8, sv * 0.66, 0.5),
+			iso_to_screen(0.8, sv * 0.66, 0.5),
+		]), Color("#632f37", 0.8))
+	elif theme == "exterior":
+		# Wet street strip along front-right edge
+		draw_colored_polygon(PackedVector2Array([
+			iso_to_screen(0.0, sv - 1.6, 0.3),
+			iso_to_screen(su, sv - 1.6, 0.3),
+			iso_to_screen(su, sv, 0.3),
+			iso_to_screen(0.0, sv, 0.3),
+		]), Color("#232533"))
+		# Painted parking spot lines
+		draw_polyline(PackedVector2Array([
+			iso_to_screen(5.9, 5.4, 0.6),
+			iso_to_screen(5.9, 3.8, 0.6),
+			iso_to_screen(7.8, 3.8, 0.6),
+			iso_to_screen(7.8, 5.4, 0.6),
+		]), Color("#8a8499", 0.55), 1.5)
+	elif theme == "basement":
+		# Scrubbed clean highlight near boiler floor
+		draw_colored_polygon(PackedVector2Array([
+			iso_to_screen(2.8, 3.1, 0.4),
+			iso_to_screen(4.9, 3.1, 0.4),
+			iso_to_screen(4.9, 4.7, 0.4),
+			iso_to_screen(2.8, 4.7, 0.4),
+		]), Color("#7f99a6", 0.14))
 
 
-func _draw_mc_apartment() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("#191520"))
-	draw_rect(Rect2(0, 52, 640, 234), Color("#2e2630"))
-	draw_rect(Rect2(0, 286, 640, 74), Color("#231c21"))
-	draw_line(Vector2(0, 286), Vector2(640, 286), Color("#4f3e42"), 2.0)
+func _draw_back_walls(su: float, sv: float, theme: String, room: Dictionary) -> void:
+	if theme == "rooftop":
+		# Rooftop has a low concrete parapet instead of tall walls
+		_draw_wall_segment(Vector2(0, 0), Vector2(su, 0), 22.0, Color("#3a394a"), Color("#515066"))
+		_draw_wall_segment(Vector2(0, 0), Vector2(0, sv), 22.0, Color("#2f2e3d"), Color("#48475c"))
+		_draw_wall_items_on_back_walls(room, theme)
+		return
 
-	# Rainy window
-	draw_rect(Rect2(346, 108, 72, 92), Color("#121526"))
-	draw_rect(Rect2(342, 104, 80, 100), Color("#4a3a3d"), false, 3.0)
-	draw_line(Vector2(382, 108), Vector2(382, 200), Color("#4a3a3d"), 2.0)
-	draw_line(Vector2(346, 154), Vector2(418, 154), Color("#4a3a3d"), 2.0)
+	var wall_l := Color("#45353c")
+	var wall_r := Color("#382b32")
+	var trim := Color("#61494a")
 
-	# Kitchen counter & stove (site of the cooking accident)
-	draw_rect(Rect2(218, 240, 96, 46), Color("#3c353d"))
-	draw_rect(Rect2(216, 236, 100, 6), Color("#635963"))
-	draw_rect(Rect2(244, 244, 42, 34), Color("#221e25"))
-	# Faint char mark above stove
-	draw_rect(Rect2(246, 204, 38, 22), Color("#141117", 0.45))
+	match theme:
+		"exterior":
+			wall_l = Color("#3b2f3b") # Brick Apt. 8 front facade
+			wall_r = Color("#2c242e")
+			trim = Color("#54434c")
+		"apartment":
+			wall_l = Color("#4d3b38")
+			wall_r = Color("#3d2f2e")
+			trim = Color("#6b5145")
+		"basement":
+			wall_l = Color("#2b323b")
+			wall_r = Color("#222830")
+			trim = Color("#48525e")
 
-	# Desk & warm lamp
-	draw_rect(Rect2(432, 244, 72, 42), Color("#4d352a"))
-	draw_rect(Rect2(428, 240, 80, 6), Color("#704e3b"))
-	draw_rect(Rect2(486, 220, 12, 20), Color("#c2a878"))
-	draw_rect(Rect2(478, 214, 28, 8), Color("#ffd27f"))
-	draw_rect(Rect2(442, 220, 88, 66), Color("#f2bc6b", 0.12))
+	# Back-right wall (u = 0, v: 0..sv) & Back-left wall (v = 0, u: 0..su)
+	_draw_wall_segment(Vector2(0, 0), Vector2(0, sv), WALL_HEIGHT, wall_r, trim)
+	_draw_wall_segment(Vector2(0, 0), Vector2(su, 0), WALL_HEIGHT, wall_l, trim)
 
+	# Brick / wood horizontal courses
+	for h in range(14, int(WALL_HEIGHT), 14):
+		draw_line(iso_to_screen(0.0, 0.0, float(h)), iso_to_screen(su, 0.0, float(h)), Color(0, 0, 0, 0.16), 1.0)
+		draw_line(iso_to_screen(0.0, 0.0, float(h)), iso_to_screen(0.0, sv, float(h)), Color(0, 0, 0, 0.16), 1.0)
 
-func _draw_rooftop() -> void:
-	draw_rect(Rect2(0, 0, 640, 290), Color("#0f1224"))
-	# Distant Pinehollow glow along horizon
-	for i in range(0, 640, 28):
-		var bh: int = 34 + ((i * 19) % 52)
-		draw_rect(Rect2(i, 232 - bh, 24, bh + 54), Color("#181c30"))
-		if (i / 28) % 2 == 0:
-			draw_rect(Rect2(i + 6, 242 - bh, 4, 4), Color("#c99d5d", 0.55))
+	# Windows on back walls (cozy rain outside!)
+	if theme == "apartment":
+		_draw_wall_window_u(3.8, 28.0, 44.0)
+	elif theme == "exterior":
+		_draw_wall_window_u(2.1, 26.0, 44.0)
+		_draw_wall_window_u(6.0, 26.0, 44.0)
 
-	# Low concrete parapet wall
-	draw_rect(Rect2(0, 238, 640, 48), Color("#2a2936"))
-	draw_rect(Rect2(0, 234, 640, 6), Color("#454354"))
-	draw_rect(Rect2(0, 286, 640, 74), Color("#1f1e29"))
-	# Neglected vents & railing
-	draw_rect(Rect2(236, 250, 38, 36), Color("#353445"))
-	draw_rect(Rect2(242, 256, 26, 4), Color("#1a1924"))
-	draw_rect(Rect2(242, 264, 26, 4), Color("#1a1924"))
-
-	for drop in _rain_drops:
-		draw_line(drop, drop + Vector2(-3, 12), Color("#8ea6c9", 0.22), 1.0)
+	_draw_wall_items_on_back_walls(room, theme)
 
 
-func _draw_basement() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("#14171d"))
-	draw_rect(Rect2(0, 56, 640, 230), Color("#252a33"))
-	# Concrete slab lines
-	for bx in range(0, 640, 80):
-		draw_line(Vector2(bx, 56), Vector2(bx, 286), Color("#1d2129"), 1.0)
-	# Overhead pipes
-	draw_rect(Rect2(0, 92, 640, 8), Color("#3a414c"))
-	draw_rect(Rect2(0, 112, 640, 6), Color("#2f3640"))
-	# Cool fluorescent light pool
-	draw_rect(Rect2(280, 56, 80, 6), Color("#b9d4d4", 0.85))
-	draw_rect(Rect2(210, 62, 220, 224), Color("#98bebe", 0.06))
-	# Boiler tank (big iron cylinder)
-	draw_rect(Rect2(308, 124, 96, 162), Color("#373f47"))
-	draw_rect(Rect2(316, 132, 80, 146), Color("#464f59"))
-	draw_rect(Rect2(334, 168, 22, 22), Color("#1d2228"))
-	draw_rect(Rect2(342, 174, 8, 8), Color("#a86448"))
-	# Noticeably scrubbed clean floor
-	draw_rect(Rect2(0, 286, 640, 74), Color("#2d333b"))
-	draw_rect(Rect2(240, 288, 280, 32), Color("#80949e", 0.10))
-	draw_line(Vector2(0, 286), Vector2(640, 286), Color("#56606b"), 2.0)
+func _draw_wall_segment(a: Vector2, b: Vector2, h: float, col: Color, top_col: Color) -> void:
+	var p0 := iso_to_screen(a.x, a.y, 0.0)
+	var p1 := iso_to_screen(b.x, b.y, 0.0)
+	var p2 := iso_to_screen(b.x, b.y, h)
+	var p3 := iso_to_screen(a.x, a.y, h)
+	draw_colored_polygon(PackedVector2Array([p0, p1, p2, p3]), col)
+	draw_line(p3, p2, top_col, 3.0)
 
 
-func _draw_interactables(room: Dictionary) -> void:
+func _draw_wall_window_u(u_center: float, z_bot: float, z_top: float) -> void:
+	var w := 0.55
+	var pts := PackedVector2Array([
+		iso_to_screen(u_center - w, 0.0, z_bot),
+		iso_to_screen(u_center + w, 0.0, z_bot),
+		iso_to_screen(u_center + w, 0.0, z_top),
+		iso_to_screen(u_center - w, 0.0, z_top),
+	])
+	draw_colored_polygon(pts, Color("#172038"))
+	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#7a5c49"), 2.0)
+	draw_line(iso_to_screen(u_center, 0.0, z_bot), iso_to_screen(u_center, 0.0, z_top), Color("#7a5c49"), 1.5)
+
+
+func _draw_wall_items_on_back_walls(room: Dictionary, _theme: String) -> void:
 	var font: Font = ThemeDB.fallback_font
 	for entry in room.get("interactables", []):
 		if not (entry is Dictionary):
 			continue
-		var ix: float = float(entry.get("x", 0.0))
-		var t: String = str(entry.get("type", "inspect"))
+		var t: String = str(entry.get("type", ""))
+		if t != "door" and t != "resident_door" and t != "stairs":
+			continue
+		var wall: String = str(entry.get("wall", "back_left"))
+		if wall == "front_right":
+			continue
+		var p: Vector2 = entry.get("pos", Vector2.ZERO)
 		var is_active: bool = active_interactable.get("id", "") == entry.get("id", "")
+		var accent := Color("#8a684e")
+		if t == "resident_door":
+			accent = PrototypeWorldData.RESIDENT_ACCENT.get(str(entry.get("character_id", "")), accent)
 
-		if t == "door" or t == "resident_door":
-			var accent := Color("#7a5c4a")
-			if t == "resident_door":
-				var cid: String = str(entry.get("character_id", ""))
-				accent = PrototypeWorldData.RESIDENT_ACCENT.get(cid, accent)
-			draw_rect(Rect2(ix - 22, floor_y - 76, 44, 76), Color("#1c1518"))
-			draw_rect(Rect2(ix - 18, floor_y - 72, 36, 72), Color("#45312c"))
-			draw_rect(Rect2(ix - 18, floor_y - 72, 36, 6), accent)
-			draw_rect(Rect2(ix + 10, floor_y - 38, 4, 4), Color("#d9be82"))
+		if wall == "back_left":
+			var pts := PackedVector2Array([
+				iso_to_screen(p.x - 0.42, 0.0, 0.0),
+				iso_to_screen(p.x + 0.42, 0.0, 0.0),
+				iso_to_screen(p.x + 0.42, 0.0, 52.0),
+				iso_to_screen(p.x - 0.42, 0.0, 52.0),
+			])
+			draw_colored_polygon(pts, Color("#241b1e") if t == "stairs" else Color("#573c32"))
+			draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), accent, 2.0)
 			if is_active:
-				draw_rect(Rect2(ix - 22, floor_y - 76, 44, 76), Color("#ffd685", 0.45), false, 2.0)
-			var short_lbl: String = str(entry.get("label", "")).replace(" [temp slot]", "")
-			draw_string(font, Vector2(ix - 22, floor_y - 82), short_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#dfd2c0"))
-
-		elif t == "stairs":
-			draw_rect(Rect2(ix - 24, floor_y - 74, 48, 74), Color("#151117"))
-			for step in range(5):
-				draw_rect(Rect2(ix - 20 + step * 4, floor_y - 12 - step * 11, 24, 6), Color("#4d4349"))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#ffd685"), 2.5)
+			var lbl: String = str(entry.get("label", "")).replace(" [temp slot]", "")
+			var lp := iso_to_screen(p.x - 0.4, 0.0, 58.0)
+			draw_string(font, lp, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#eddcc6"))
+		elif wall == "back_right":
+			var pts_r := PackedVector2Array([
+				iso_to_screen(0.0, p.y - 0.42, 0.0),
+				iso_to_screen(0.0, p.y + 0.42, 0.0),
+				iso_to_screen(0.0, p.y + 0.42, 52.0),
+				iso_to_screen(0.0, p.y - 0.42, 52.0),
+			])
+			draw_colored_polygon(pts_r, Color("#241b1e") if t == "stairs" else Color("#4a332b"))
+			draw_polyline(PackedVector2Array([pts_r[0], pts_r[1], pts_r[2], pts_r[3], pts_r[0]]), accent, 2.0)
 			if is_active:
-				draw_rect(Rect2(ix - 24, floor_y - 74, 48, 74), Color("#ffd685", 0.45), false, 2.0)
-
-		elif t == "npc":
-			_draw_npc(ix, floor_y, entry.get("color", Color("#6a6d7d")))
-
-		elif t == "inspect" and is_active:
-			draw_rect(Rect2(ix - 26, floor_y - 46, 52, 46), Color("#ffd685", 0.25), false, 1.0)
+				draw_polyline(PackedVector2Array([pts_r[0], pts_r[1], pts_r[2], pts_r[3], pts_r[0]]), Color("#ffd685"), 2.5)
 
 
-func _draw_npc(x: float, fy: float, coat_color: Color) -> void:
-	draw_rect(Rect2(x - 8, fy - 4, 16, 5), Color(0, 0, 0, 0.35))
-	draw_rect(Rect2(x - 7, fy - 34, 14, 24), coat_color)
-	draw_rect(Rect2(x - 5, fy - 46, 10, 12), Color("#e6c5a8"))
-	draw_rect(Rect2(x - 7, fy - 50, 14, 5), Color("#2b2936"))
-	draw_rect(Rect2(x - 5, fy - 10, 4, 10), Color("#262430"))
-	draw_rect(Rect2(x + 1, fy - 10, 4, 10), Color("#262430"))
+func _draw_front_cutaway_borders(su: float, sv: float, theme: String, room: Dictionary) -> void:
+	var ledge_h := 10.0 if theme != "exterior" else 4.0
+	var col_l := Color("#4f3d3f") if theme != "basement" else Color("#343c47")
+	var col_r := Color("#3d2f32") if theme != "basement" else Color("#2a313b")
+	if theme == "exterior":
+		col_l = Color("#464557")
+		col_r = Color("#353445")
+	_draw_wall_segment(Vector2(0.0, sv), Vector2(su, sv), ledge_h, col_l, col_l.lightened(0.2))
+	_draw_wall_segment(Vector2(su, 0.0), Vector2(su, sv), ledge_h, col_r, col_r.lightened(0.2))
+
+	# Front-right stairs marker (e.g. Stairs: 2F / 3F / 4F / Rooftop)
+	var font: Font = ThemeDB.fallback_font
+	for entry in room.get("interactables", []):
+		if not (entry is Dictionary):
+			continue
+		if str(entry.get("wall", "")) == "front_right":
+			var p: Vector2 = entry.get("pos", Vector2.ZERO)
+			var is_active: bool = active_interactable.get("id", "") == entry.get("id", "")
+			_draw_iso_box(p.x - 0.1, p.y, 0.55, 0.9, 14.0, Color("#5c4d4d"), Color("#473b3b"), Color("#786560"))
+			var lp := iso_to_screen(p.x, p.y, 24.0)
+			var col := Color("#ffd685") if is_active else Color("#eddcc6")
+			draw_string(font, lp + Vector2(-24, 0), str(entry.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, col)
 
 
-func _draw_player() -> void:
-	var bob: float = -absf(sin(walk_phase)) * 2.0 if is_moving else 0.0
-	var leg_shift: float = sin(walk_phase) * 3.0 if is_moving else 0.0
-	var px: float = roundf(player_x)
-	var py: float = roundf(floor_y + bob)
+func _draw_depth_sorted_entities(room: Dictionary, _theme: String) -> void:
+	var draw_list: Array = []
 
-	# Ground shadow
-	draw_rect(Rect2(px - 8, floor_y - 2, 16, 4), Color(0, 0, 0, 0.4))
+	for entry in room.get("interactables", []):
+		if not (entry is Dictionary):
+			continue
+		var t: String = str(entry.get("type", ""))
+		if t == "door" or t == "resident_door" or t == "stairs":
+			continue
+		var p: Vector2 = entry.get("pos", Vector2.ZERO)
+		draw_list.append({
+			"depth": p.x + p.y,
+			"kind": "interactable",
+			"data": entry,
+		})
+
+	draw_list.append({
+		"depth": player_pos.x + player_pos.y,
+		"kind": "player",
+	})
+
+	draw_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["depth"]) < float(b["depth"])
+	)
+
+	for item in draw_list:
+		if item["kind"] == "player":
+			_draw_iso_character(player_pos, Color("#3d4f63"), Color("#c96b57"), true)
+		else:
+			_draw_iso_prop(item["data"])
+
+
+func _draw_iso_prop(entry: Dictionary) -> void:
+	var id_str: String = str(entry.get("id", ""))
+	var t: String = str(entry.get("type", "inspect"))
+	var p: Vector2 = entry.get("pos", Vector2.ZERO)
+	var fp: Vector2 = entry.get("footprint", Vector2(0.8, 0.8))
+	var is_active: bool = active_interactable.get("id", "") == id_str
+
+	if t == "npc":
+		_draw_iso_character(p, entry.get("color", Color("#6a6d7d")), Color("#343645"), false)
+		return
+
+	if id_str == "bins":
+		for offset in [-0.32, 0.0, 0.32]:
+			_draw_iso_box(p.x + offset, p.y, 0.28, 0.34, 18.0, Color("#32423f"), Color("#263331"), Color("#485c58"))
+	elif id_str == "stove":
+		_draw_iso_box(p.x, p.y, fp.x, fp.y, 20.0, Color("#4e464f"), Color("#3b353d"), Color("#786d78"))
+	elif id_str == "kitchen_table":
+		_draw_iso_box(p.x, p.y, fp.x, fp.y, 16.0, Color("#78523a"), Color("#5c3d2b"), Color("#94694d"))
+	elif id_str == "desk":
+		_draw_iso_box(p.x, p.y, fp.x, fp.y, 17.0, Color("#664431"), Color("#4d3224"), Color("#855b42"))
+		# Warm desk lamp glow
+		var lamp_pt := iso_to_screen(p.x, p.y, 23.0)
+		draw_circle(lamp_pt, 5.0, Color("#ffd685"))
+	elif id_str == "boiler_unit":
+		_draw_iso_box(p.x, p.y, fp.x, fp.y, 44.0, Color("#444d57"), Color("#323942"), Color("#5c6773"))
+	elif id_str == "roof_vents":
+		_draw_iso_box(p.x, p.y, fp.x, fp.y, 18.0, Color("#3e3e4f"), Color("#2f2f3d"), Color("#545469"))
+	elif id_str == "empty_parking_spot" or id_str == "boiler_floor" or id_str == "roof_ledge":
+		if is_active:
+			draw_polyline(PackedVector2Array([
+				iso_to_screen(p.x - fp.x * 0.5, p.y - fp.y * 0.5, 1.0),
+				iso_to_screen(p.x + fp.x * 0.5, p.y - fp.y * 0.5, 1.0),
+				iso_to_screen(p.x + fp.x * 0.5, p.y + fp.y * 0.5, 1.0),
+				iso_to_screen(p.x - fp.x * 0.5, p.y + fp.y * 0.5, 1.0),
+				iso_to_screen(p.x - fp.x * 0.5, p.y - fp.y * 0.5, 1.0),
+			]), Color("#ffd685", 0.75), 1.5)
+		return
+
+	if is_active:
+		var hi := iso_to_screen(p.x, p.y, 24.0)
+		draw_circle(hi, 3.0, Color("#ffd685"))
+
+
+func _draw_iso_box(cu: float, cv: float, wu: float, wv: float, h: float, col_l: Color, col_r: Color, col_top: Color) -> void:
+	var u0 := cu - wu * 0.5
+	var u1 := cu + wu * 0.5
+	var v0 := cv - wv * 0.5
+	var v1 := cv + wv * 0.5
+
+	var b_bl := iso_to_screen(u0, v1, 0.0)
+	var b_br := iso_to_screen(u1, v1, 0.0)
+	var b_tr := iso_to_screen(u1, v0, 0.0)
+
+	var t_tl := iso_to_screen(u0, v0, h)
+	var t_tr := iso_to_screen(u1, v0, h)
+	var t_br := iso_to_screen(u1, v1, h)
+	var t_bl := iso_to_screen(u0, v1, h)
+
+	draw_colored_polygon(PackedVector2Array([b_bl, b_br, t_br, t_bl]), col_l)
+	draw_colored_polygon(PackedVector2Array([b_br, b_tr, t_tr, t_br]), col_r)
+	draw_colored_polygon(PackedVector2Array([t_tl, t_tr, t_br, t_bl]), col_top)
+
+
+func _draw_iso_character(pos: Vector2, coat_col: Color, accent_col: Color, is_player: bool) -> void:
+	var bob: float = absf(sin(walk_phase)) * 2.0 if (is_player and is_moving) else 0.0
+	var base := iso_to_screen(pos.x, pos.y, 0.0)
+	var body_y := base.y - bob
+
+	# Ground oval shadow
+	draw_colored_polygon(PackedVector2Array([
+		base + Vector2(-8, 0),
+		base + Vector2(0, -4),
+		base + Vector2(8, 0),
+		base + Vector2(0, 4),
+	]), Color(0, 0, 0, 0.42))
+
 	# Legs
-	draw_rect(Rect2(px - 5 + leg_shift, py - 10, 4, 10), Color("#212433"))
-	draw_rect(Rect2(px + 1 - leg_shift, py - 10, 4, 10), Color("#212433"))
-	# Cozy jacket & scarf
-	draw_rect(Rect2(px - 7, py - 32, 14, 22), Color("#3d4f63"))
-	draw_rect(Rect2(px - 7, py - 34, 14, 5), Color("#c96b57"))
+	var leg_l: float = sin(walk_phase) * 2.0 if (is_player and is_moving) else 0.0
+	draw_rect(Rect2(base.x - 4, body_y - 9 + leg_l, 3, 9), Color("#212433"))
+	draw_rect(Rect2(base.x + 1, body_y - 9 - leg_l, 3, 9), Color("#212433"))
+	# Coat & scarf/collar
+	draw_rect(Rect2(base.x - 6, body_y - 26, 12, 18), coat_col)
+	draw_rect(Rect2(base.x - 6, body_y - 28, 12, 4), accent_col)
 	# Head & hair
-	draw_rect(Rect2(px - 5, py - 45, 10, 11), Color("#edd0b4"))
-	draw_rect(Rect2(px - 6, py - 48, 12, 6), Color("#2a2229"))
-	var eye_x: float = px + (2.0 if facing > 0 else -4.0)
-	draw_rect(Rect2(eye_x, py - 40, 2, 2), Color("#1d1924"))
+	draw_rect(Rect2(base.x - 4, body_y - 37, 8, 9), Color("#edd0b4"))
+	draw_rect(Rect2(base.x - 5, body_y - 40, 10, 5), Color("#2a2229"))
+
+
+func _draw_lighting_and_weather(su: float, sv: float, theme: String) -> void:
+	# Warm pendant / wall lamp pools inside Apt. 8
+	if theme == "hallway" or theme == "apartment":
+		var flicker: float = 0.92 + 0.08 * sin(_time * 7.5)
+		var lamp_a := iso_to_screen(su * 0.35, sv * 0.4, 10.0)
+		var lamp_b := iso_to_screen(su * 0.72, sv * 0.45, 10.0)
+		draw_circle(lamp_a, 54.0, Color("#f2bc6b", 0.07 * flicker))
+		draw_circle(lamp_b, 54.0, Color("#f2bc6b", 0.07 * flicker))
+	elif theme == "exterior" or theme == "rooftop":
+		for drop in _rain_drops:
+			draw_line(drop, drop + Vector2(-3, 12), Color("#8ea6c9", 0.24), 1.0)
 
 
 func _draw_prompt() -> void:
 	if active_interactable.is_empty() or input_locked:
 		return
 	var font: Font = ThemeDB.fallback_font
-	var ix: float = float(active_interactable.get("x", player_x))
+	var p: Vector2 = active_interactable.get("pos", player_pos)
+	var screen_pt := iso_to_screen(p.x, p.y, 48.0)
 	var label: String = "[E] " + str(active_interactable.get("label", "Interact"))
 	var box_w: float = float(label.length()) * 6.0 + 16.0
-	var bx: float = clampf(ix - box_w * 0.5, 8.0, 632.0 - box_w)
-	var by: float = floor_y - 108.0 + sin(_time * 4.5) * 1.5
+	var bx: float = clampf(screen_pt.x - box_w * 0.5, 8.0, 632.0 - box_w)
+	var by: float = clampf(screen_pt.y + sin(_time * 4.5) * 1.5, 30.0, 320.0)
 	draw_rect(Rect2(bx, by, box_w, 18), Color(0.08, 0.07, 0.12, 0.92))
-	draw_rect(Rect2(bx, by, box_w, 18), Color("#d9a962", 0.8), false, 1.0)
+	draw_rect(Rect2(bx, by, box_w, 18), Color("#d9a962", 0.85), false, 1.0)
 	draw_string(font, Vector2(bx + 8, by + 13), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#f7ecd8"))
