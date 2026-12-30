@@ -1,0 +1,17 @@
+{
+  "schema_note": "Active playthrough murder configuration kept separate from permanent Pinehollow / Apt. 8 history and resident personal storylines.",
+  "opening_case": {
+    "id": "caretaker_murder",
+    "victim_role": "caretaker",
+    "location_id": "apt_8_basement_boiler",
+    "crime_scene_cleaned_on_reopen": true,
+    "caretaker_car_towed_as_evidence": true,
+    "discovering_residents": [],
+    "hostile_accusing_resident_id": null,
+    "killer_id": null,
+    "motive_id": null,
+    "configuration_type": null
+  },
+  "observer_project_distinct_from_killer": true,
+  "additional_cases": []
+}

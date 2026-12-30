@@ -1,0 +1,41 @@
+{
+  "schema_note": "Contains only established canon locations. Add individual apartment IDs and Pinehollow businesses/spaces once confirmed from canon docs.",
+  "locations": [
+    {
+      "id": "apt_8_exterior",
+      "name": "Apt. 8 — Front Entrance",
+      "area": "Apt. 8",
+      "notes": "Simple entrance directly connected to the sidewalk. No courtyard or garden."
+    },
+    {
+      "id": "apt_8_garbage_area",
+      "name": "Apt. 8 — Garbage Area",
+      "area": "Apt. 8",
+      "notes": "Communal row of bins outside."
+    },
+    {
+      "id": "apt_8_hallways",
+      "name": "Apt. 8 — Shared Hallways & Stairs",
+      "area": "Apt. 8",
+      "notes": "Stairs only (no elevator). Two occupied single-resident apartments per floor."
+    },
+    {
+      "id": "apt_8_basement_boiler",
+      "name": "Apt. 8 — Basement Boiler Room",
+      "area": "Apt. 8",
+      "notes": "Normally locked and restricted. Reopens completely cleaned after the initial police investigation."
+    },
+    {
+      "id": "apt_8_rooftop",
+      "name": "Apt. 8 — Rooftop",
+      "area": "Apt. 8",
+      "notes": "Accessible but somewhat neglected."
+    },
+    {
+      "id": "pinehollow_town",
+      "name": "Pinehollow",
+      "area": "Town",
+      "notes": "Ordinary contemporary town exterior with unusual 1994 history beneath it."
+    }
+  ]
+}

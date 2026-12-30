@@ -1,0 +1,93 @@
+{
+  "schema_note": "No passive relationship decay. Friendship, romance, and trust are tracked separately. Populate activity_preferences per character from canon docs.",
+  "entry_template": {
+    "friendship": 0,
+    "romance": 0,
+    "trust": 0,
+    "apartment_invite_unlocked": false,
+    "mc_apartment_invite_unlocked": false,
+    "activity_preferences": {},
+    "milestones": [],
+    "is_alive": true,
+    "legacy_frozen": false
+  },
+  "relationships": {
+    "miku": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "nova": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "dr_elena": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "clara": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "lilith": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "vivienne": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    },
+    "maya": {
+      "friendship": 0,
+      "romance": 0,
+      "trust": 0,
+      "apartment_invite_unlocked": false,
+      "mc_apartment_invite_unlocked": false,
+      "activity_preferences": {},
+      "milestones": [],
+      "is_alive": true,
+      "legacy_frozen": false
+    }
+  }
+}

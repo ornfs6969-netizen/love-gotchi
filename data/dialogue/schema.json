@@ -1,0 +1,24 @@
+{
+  "schema_note": "Reference schema for JSON dialogue files loaded by DialogueManager.start_dialogue(). No canon dialogue is invented here.",
+  "id": "example_dialogue_schema",
+  "speaker": "character_id",
+  "nodes": {
+    "start": {
+      "speaker": "character_id",
+      "text": "",
+      "conditions": {
+        "flags": {},
+        "requires_evidence": [],
+        "requires_active_thought": [],
+        "requires_integrated_thought": []
+      },
+      "choices": [
+        {
+          "text": "",
+          "next": null,
+          "conditions": {}
+        }
+      ]
+    }
+  }
+}

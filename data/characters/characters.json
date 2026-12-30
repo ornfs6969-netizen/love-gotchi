@@ -1,0 +1,90 @@
+{
+  "schema_note": "Populate apartment_id, occupation, biography, and routine fields from the established character documentation. Do not invent or reshuffle canon assignments.",
+  "characters": [
+    {
+      "id": "mc",
+      "name": "MC",
+      "role": "player",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Newcomer moving into Apt. 8 on the night of the caretaker's murder."
+    },
+    {
+      "id": "miku",
+      "name": "Miku",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [
+        { "character_id": "nova", "relation": "sister" }
+      ],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "nova",
+      "name": "Nova",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [
+        { "character_id": "miku", "relation": "sister" }
+      ],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "dr_elena",
+      "name": "Dr. Elena",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "clara",
+      "name": "Clara",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "lilith",
+      "name": "Lilith",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "vivienne",
+      "name": "Vivienne",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "maya",
+      "name": "Maya",
+      "role": "resident",
+      "apartment_id": null,
+      "occupation": null,
+      "family_ties": [],
+      "notes": "Resident of Apt. 8. Lives alone."
+    },
+    {
+      "id": "detective_vance",
+      "name": "Detective Vance",
+      "role": "police",
+      "apartment_id": null,
+      "occupation": "Detective",
+      "family_ties": [],
+      "notes": "Leads initial questioning after the caretaker's murder. Treats residents as witnesses."
+    }
+  ]
+}

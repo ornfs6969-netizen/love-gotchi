@@ -1,0 +1,12 @@
+{
+  "schema_note": "Event records are milestone-based, not locked to a rigid day calendar.",
+  "events": [
+    {
+      "id": "opening_fire_alarm",
+      "category": "opening",
+      "location_id": "apt_8_exterior",
+      "summary": "MC's cooking accident triggers the fire alarm and sprinklers; residents gather outside, notice the caretaker's car, and a couple of residents discover his body in the locked boiler room before Detective Vance arrives.",
+      "mandatory_next_event": null
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_note": "Hybrid Internalization thoughts. Stages: 0=encountered, 1=discovered, 2=internalizing, 3=integrated. Thoughts must never gate essential clues.",
+  "stages": [
+    "encountered",
+    "discovered",
+    "internalizing",
+    "integrated"
+  ],
+  "item_template": {
+    "id": "",
+    "title": "",
+    "summary": "",
+    "sources": [],
+    "active_effects": [],
+    "passive_effects": []
+  },
+  "thoughts": []
+}

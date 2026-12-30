@@ -1,0 +1,21 @@
+{
+  "title": "Love Gotchi",
+  "engine": "Godot 4",
+  "visual_direction": "16-bit cozy-noir pixel art",
+  "setting": {
+    "town": "Pinehollow",
+    "central_hub": "Apt. 8",
+    "key_historical_year": 1994,
+    "historical_scene": "GHOST (General Human Observation and Systems Theory)",
+    "modern_initiative": "Observer Project"
+  },
+  "design_invariants": {
+    "open_world_sandbox": true,
+    "rigid_day_calendar": false,
+    "passive_relationship_decay": false,
+    "autonomous_npc_socializing": false,
+    "thoughts_gate_essential_clues": false,
+    "character_plot_armor": false,
+    "partial_legacy_on_death": true
+  }
+}

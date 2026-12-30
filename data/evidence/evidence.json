@@ -1,0 +1,21 @@
+{
+  "schema_note": "Each evidence item belongs to one reasoning category and must include alternate_routes if essential to solving the case.",
+  "allowed_categories": [
+    "opportunity",
+    "motive_or_intent",
+    "pattern",
+    "responsibility"
+  ],
+  "item_template": {
+    "id": "",
+    "title": "",
+    "category": "opportunity",
+    "location_id": null,
+    "source_type": null,
+    "description": "",
+    "implicates": [],
+    "essential": false,
+    "alternate_routes": []
+  },
+  "evidence": []
+}
