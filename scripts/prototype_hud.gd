@@ -313,17 +313,22 @@ func _refresh_notebook() -> void:
 
 	match _notebook_tab:
 		"residents":
-			_add_note("Relationships persist with zero passive decay. Door slots are temporary placeholders.")
+			_add_note("Mode: %s  |  Group Cohesion: %d  (No passive decay)" % [
+				RelationshipSystem.get_relationship_mode(),
+				RelationshipSystem.get_group_cohesion(),
+			])
 			for resident in DataRegistry.get_residents():
 				var cid: String = str(resident.get("id", ""))
 				var cname: String = str(resident.get("name", cid))
 				var st: Dictionary = RelationshipSystem.get_state(cid)
 				var door_txt: String = "Invited" if bool(st.get("apartment_invite_unlocked", false)) else "Closed"
-				_add_note("%s — Friendship: %d  |  Romance: %d  |  Trust: %d  |  Door: %s" % [
+				var stage_txt: String = str(st.get("romance_stage", "NONE"))
+				var strained_txt: String = " [Strained]" if bool(st.get("strained", false)) else ""
+				_add_note("%s — Trust: %d/5  |  Stage: %s%s  |  Door: %s" % [
 					cname,
-					int(st.get("friendship", 0)),
-					int(st.get("romance", 0)),
 					int(st.get("trust", 0)),
+					stage_txt,
+					strained_txt,
 					door_txt,
 				])
 
